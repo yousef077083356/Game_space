@@ -47,7 +47,7 @@ class GameWatcher(
     private fun getForegroundPackage(): String? {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val end = System.currentTimeMillis()
-        val begin = end - 10_000L
+        val begin = end - 60_000L
         val events = usm.queryEvents(begin, end)
         val event = UsageEvents.Event()
         var currentPkg: String? = null
