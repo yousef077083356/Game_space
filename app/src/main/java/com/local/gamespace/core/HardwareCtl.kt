@@ -229,11 +229,11 @@ object HardwareCtl {
         if (cmds.isNotEmpty()) RootShell.run(cmds.toString())
     }
 
-    fun setGpuMode(mode: String, customMinMhz: Int = 264, customMaxMhz: Int = 1150) {
+        fun setGpuMode(mode: String, customMinMhz: Int = 264, customMaxMhz: Int = 937) {
         val cmd = when (mode) {
-            "eco" -> "echo 264000000 > $GPU_BASE/min_gpuclk; echo 510000000 > $GPU_BASE/max_gpuclk; echo 0 > $GPU_BASE/force_clk_on"
-            "balance" -> "echo 264000000 > $GPU_BASE/min_gpuclk; echo 873000000 > $GPU_BASE/max_gpuclk; echo 0 > $GPU_BASE/force_clk_on"
-            "perf" -> "echo 763000000 > $GPU_BASE/min_gpuclk; echo 1150000000 > $GPU_BASE/max_gpuclk; echo 1 > $GPU_BASE/force_clk_on"
+            "eco" -> "echo 264000000 > $GPU_BASE/min_gpuclk; echo 264000000 > $GPU_BASE/max_gpuclk; echo 0 > $GPU_BASE/force_clk_on"
+            "balance" -> "echo 264000000 > $GPU_BASE/min_gpuclk; echo 510000000 > $GPU_BASE/max_gpuclk; echo 0 > $GPU_BASE/force_clk_on"
+            "perf" -> "echo 510000000 > $GPU_BASE/min_gpuclk; echo 937000000 > $GPU_BASE/max_gpuclk; echo 1 > $GPU_BASE/force_clk_on"
             "custom" -> {
                 val minHz = customMinMhz * 1_000_000L
                 val maxHz = customMaxMhz * 1_000_000L
