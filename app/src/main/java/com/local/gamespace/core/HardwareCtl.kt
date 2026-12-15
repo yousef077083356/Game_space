@@ -14,8 +14,23 @@ object HardwareCtl {
 
     private val bigPolicies = listOf(
         Triple("policy2", 480000L, 3014400L),
-        Triple("policy5", 480000L, 2707200L),
-        Triple("policy7", 480000L, 2956800L)
+        Triple("policy5", 480000L, 2803200L),
+        Triple("policy7", 480000L, 3206400L)
+    )
+
+    private val cpuFreqPaths = listOf(
+        "/sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpufreq/policy5/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpufreq/policy2/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpufreq/policy7/cpuinfo_cur_freq",
+        "/sys/devices/system/cpu/cpufreq/policy5/cpuinfo_cur_freq",
+        "/sys/devices/system/cpu/cpufreq/policy2/cpuinfo_cur_freq",
+        "/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_cur_freq",
+        "/sys/devices/system/cpu/cpu7/cpufreq/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpu5/cpufreq/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"
     )
 
     private const val GPU_BASE = "/sys/class/kgsl/kgsl-3d0"
@@ -45,6 +60,31 @@ object HardwareCtl {
         } catch (e: Exception) {
             0.0
         }
+    }
+
+    private fun readMaxCpuFreqKhz(): Double {
+        var maxKhz = 0.0
+        for (path in cpuFreqPaths) {
+            val direct = readNum(path)
+            val value = if (direct > 0.0) {
+                direct
+            } else {
+                RootShell.run("cat $path 2>/dev/null").trim().toDoubleOrNull() ?: 0.0
+            }
+            if (value > maxKhz) {
+                maxKhz = value
+            }
+        }
+        if (maxKhz <= 0.0) {
+            val shellOut = RootShell.run(
+                "cat /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy*/cpuinfo_cur_freq 2>/dev/null"
+            )
+            maxKhz = shellOut.lines()
+                .mapNotNull { it.trim().toDoubleOrNull() }
+                .filter { it > 0.0 }
+                .maxOrNull() ?: 0.0
+        }
+        return maxKhz
     }
 
     private fun readCpuLoad(): Int {
@@ -77,9 +117,7 @@ object HardwareCtl {
     }
 
     fun getTelemetryJson(): String {
-        val maxCurKhz = listOf(2, 5, 7, 0).maxOfOrNull {
-            readNum("/sys/devices/system/cpu/cpu$it/scaling_cur_freq")
-        } ?: 0.0
+        val maxCurKhz = readMaxCpuFreqKhz()
         val cpuGhz = maxCurKhz / 1_000_000.0
         val cpuLoad = readCpuLoad()
 
@@ -138,7 +176,7 @@ object HardwareCtl {
         }.toString()
     }
 
-    fun setCpuMode(mode: String, customMinGhz: Double = 0.5, customMaxGhz: Double = 3.0) {
+    fun setCpuMode(mode: String, customMinGhz: Double = 0.5, customMaxGhz: Double = 3.2) {
         val cmds = StringBuilder()
         for ((pol, minF, maxF) in bigPolicies) {
             val base = "/sys/devices/system/cpu/cpufreq/$pol"
@@ -172,8 +210,8 @@ object HardwareCtl {
     ) {
         val bounds = mapOf(
             "policy2" to Pair(480000L, 3014400L),
-            "policy5" to Pair(480000L, 2707200L),
-            "policy7" to Pair(480000L, 2956800L)
+            "policy5" to Pair(480000L, 2803200L),
+            "policy7" to Pair(480000L, 3206400L)
         )
         val requested = listOf(
             Triple("policy2", p2MinGhz, p2MaxGhz),
