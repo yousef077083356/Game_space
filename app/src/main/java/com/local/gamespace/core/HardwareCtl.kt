@@ -18,6 +18,13 @@ object HardwareCtl {
         Triple("policy7", 480000L, 3206400L)
     )
 
+    private val allClusters = listOf(
+        Triple("policy0", 364800L, 2016000L),
+        Triple("policy2", 480000L, 3014400L),
+        Triple("policy5", 480000L, 2803200L),
+        Triple("policy7", 480000L, 3206400L)
+    )
+
     private val cpuFreqPaths = listOf(
         "/sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq",
         "/sys/devices/system/cpu/cpufreq/policy5/scaling_cur_freq",
@@ -176,36 +183,32 @@ object HardwareCtl {
         }.toString()
     }
 
-     val allClusters = listOf(
-        Triple("policy0", 364800L, 2016000L),
-        Triple("policy2", 480000L, 3014400L),
-        Triple("policy5", 480000L, 2803200L),
-        Triple("policy7", 480000L, 3206400L)
-    )
-    val cmds = StringBuilder()
-    for ((pol, minF, maxF) in allClusters) {
-        val base = "/sys/devices/system/cpu/cpufreq/$pol"
-        when (mode) {
-            "eco" -> {
-                val ecoMax = (maxF * 0.55).toLong().coerceAtLeast(minF)
-                cmds.append("echo powersave > $base/scaling_governor; echo $ecoMax > $base/scaling_max_freq; echo $minF > $base/scaling_min_freq; ")
-            }
-            "balance" -> {
-                cmds.append("echo walt > $base/scaling_governor; echo $maxF > $base/scaling_max_freq; echo $minF > $base/scaling_min_freq; ")
-            }
-            "perf" -> {
-                val perfMin = (maxF * 0.70).toLong().coerceIn(minF, maxF)
-                cmds.append("echo performance > $base/scaling_governor; echo $maxF > $base/scaling_max_freq; echo $perfMin > $base/scaling_min_freq; ")
-            }
-            "custom" -> {
-                val cMax = (customMaxGhz * 1_000_000).toLong().coerceIn(minF, maxF)
-                val cMin = (customMinGhz * 1_000_000).toLong().coerceIn(minF, cMax)
-                cmds.append("echo walt > $base/scaling_governor; echo $cMax > $base/scaling_max_freq; echo $cMin > $base/scaling_min_freq; ")
+    fun setCpuMode(mode: String, customMinGhz: Double = 0.5, customMaxGhz: Double = 3.2) {
+        val cmds = StringBuilder()
+        for ((pol, minF, maxF) in allClusters) {
+            val base = "/sys/devices/system/cpu/cpufreq/$pol"
+            when (mode) {
+                "eco" -> {
+                    val ecoMax = (maxF * 0.55).toLong().coerceAtLeast(minF)
+                    cmds.append("echo powersave > $base/scaling_governor; echo $ecoMax > $base/scaling_max_freq; echo $minF > $base/scaling_min_freq; ")
+                }
+                "balance" -> {
+                    cmds.append("echo walt > $base/scaling_governor; echo $maxF > $base/scaling_max_freq; echo $minF > $base/scaling_min_freq; ")
+                }
+                "perf" -> {
+                    val perfMin = (maxF * 0.70).toLong().coerceIn(minF, maxF)
+                    cmds.append("echo performance > $base/scaling_governor; echo $maxF > $base/scaling_max_freq; echo $perfMin > $base/scaling_min_freq; ")
+                }
+                "custom" -> {
+                    val cMax = (customMaxGhz * 1_000_000).toLong().coerceIn(minF, maxF)
+                    val cMin = (customMinGhz * 1_000_000).toLong().coerceIn(minF, cMax)
+                    cmds.append("echo walt > $base/scaling_governor; echo $cMax > $base/scaling_max_freq; echo $cMin > $base/scaling_min_freq; ")
+                }
             }
         }
+        if (cmds.isNotEmpty()) RootShell.run(cmds.toString())
     }
-    if (cmds.isNotEmpty()) RootShell.run(cmds.toString())
-}
+
     fun setPerClusterFreqs(
         p2MinGhz: Double, p2MaxGhz: Double,
         p5MinGhz: Double, p5MaxGhz: Double,
@@ -228,12 +231,12 @@ object HardwareCtl {
             val minKhz = (minReq * 1_000_000).toLong().coerceIn(absMin, absMax)
             val maxKhz = (maxReq * 1_000_000).toLong().coerceIn(minKhz, absMax)
             val base = "/sys/devices/system/cpu/cpufreq/$pol"
-            cmds.append("echo $governor > $base/scaling_governor; echo $minKhz > $base/scaling_min_freq; echo $maxKhz > $base/scaling_max_freq; ")
+            cmds.append("echo $governor > $base/scaling_governor; echo $maxKhz > $base/scaling_max_freq; echo $minKhz > $base/scaling_min_freq; ")
         }
         if (cmds.isNotEmpty()) RootShell.run(cmds.toString())
     }
 
-        fun setGpuMode(mode: String, customMinMhz: Int = 264, customMaxMhz: Int = 937) {
+    fun setGpuMode(mode: String, customMinMhz: Int = 264, customMaxMhz: Int = 937) {
         val cmd = when (mode) {
             "eco" -> "echo 264000000 > $GPU_BASE/min_gpuclk; echo 264000000 > $GPU_BASE/max_gpuclk; echo 0 > $GPU_BASE/force_clk_on"
             "balance" -> "echo 264000000 > $GPU_BASE/min_gpuclk; echo 510000000 > $GPU_BASE/max_gpuclk; echo 0 > $GPU_BASE/force_clk_on"
@@ -248,15 +251,9 @@ object HardwareCtl {
         if (cmd.isNotEmpty()) RootShell.run(cmd)
     }
 
-        fun setMaxMode(enable: Boolean) {
+    fun setMaxMode(enable: Boolean) {
         isMaxMode = enable
         maxOverheatStart = 0L
-        val allClusters = listOf(
-            Triple("policy0", 364800L, 2016000L),
-            Triple("policy2", 480000L, 3014400L),
-            Triple("policy5", 480000L, 2803200L),
-            Triple("policy7", 480000L, 3206400L)
-        )
         if (enable) {
             val cmds = StringBuilder()
             cmds.append("stop mi_thermald; stop vendor.thermal-hal; setprop sys.thermal.enable false; ")
@@ -279,7 +276,6 @@ object HardwareCtl {
             setGpuMode("balance")
         }
     }
-
 
     fun cleanRam(): Double {
         val before = readMemAvailableGb()
